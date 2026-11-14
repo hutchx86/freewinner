@@ -153,7 +153,28 @@ int freecodec_h264_build_sps(const freecodec_h264_seq_cfg *cfg,
         h264_bw_ue(&bw, cfg->crop_bottom_units);
     }
 
-    h264_bw_bit(&bw, cfg->vui_flag);         /* vui_parameters_present_flag */
+    if (cfg->vui_flag && cfg->vui_num_units_in_tick != 0u && cfg->vui_time_scale != 0u) {
+        /* VUI syntax order (H.264 E.1.1). Timing is what lets a player derive
+         * the frame rate; native G3s carry it, and a decoder without it may
+         * default to a nominal rate and repeat frames. */
+        h264_bw_bit(&bw, 1u);            /* vui_parameters_present_flag */
+        h264_bw_bit(&bw, cfg->vui_aspect_ratio_idc != 0u);
+        if (cfg->vui_aspect_ratio_idc != 0u)
+            h264_bw_bits(&bw, cfg->vui_aspect_ratio_idc, 8);
+        h264_bw_bit(&bw, 0u);            /* overscan_info_present_flag */
+        h264_bw_bit(&bw, 0u);            /* video_signal_type_present_flag */
+        h264_bw_bit(&bw, 0u);            /* chroma_loc_info_present_flag */
+        h264_bw_bit(&bw, 1u);            /* timing_info_present_flag */
+        h264_bw_bits(&bw, cfg->vui_num_units_in_tick, 32);
+        h264_bw_bits(&bw, cfg->vui_time_scale, 32);
+        h264_bw_bit(&bw, 1u);            /* fixed_frame_rate_flag */
+        h264_bw_bit(&bw, 0u);            /* nal_hrd_parameters_present_flag */
+        h264_bw_bit(&bw, 0u);            /* vcl_hrd_parameters_present_flag */
+        h264_bw_bit(&bw, 0u);            /* pic_struct_present_flag */
+        h264_bw_bit(&bw, 0u);            /* bitstream_restriction_flag */
+    } else {
+        h264_bw_bit(&bw, 0u);            /* vui_parameters_present_flag */
+    }
     h264_bw_trailing(&bw);
 
     return h264_bw_finish(&bw, out, cap);

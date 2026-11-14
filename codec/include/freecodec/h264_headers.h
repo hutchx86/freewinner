@@ -31,6 +31,11 @@ typedef struct freecodec_h264_seq_cfg {
     unsigned int crop_top_units;              /* 0 unless a centred window    */
     unsigned int vui_flag;                    /* 0 = no VUI                   */
     unsigned int vui_video_signal;            /* used only if vui_flag = 1    */
+    /* VUI timing (H.264 E.1.1): lets a player derive the frame rate. Timing is
+     * emitted only when both values are non-zero; aspect_ratio_idc 0 omits it. */
+    unsigned int vui_aspect_ratio_idc;
+    unsigned int vui_num_units_in_tick;
+    unsigned int vui_time_scale;
 } freecodec_h264_seq_cfg;
 
 /* Picture-parameter-set inputs. */

@@ -324,7 +324,14 @@ static void build_sps_pps(fc_enc_instance *e)
         sps.crop_right_units = right / 2u;
         sps.crop_bottom_units = bottom / 2u;
     }
-    sps.vui_flag = 0u;
+    /* Native G3s carry VUI timing. Without it a player can default to a nominal
+     * rate and repeat frames to resync, which shows as a periodic rewind.
+     * time_scale = 2 * fps * 1000, matching the native num_units_in_tick. */
+    sps.vui_flag = 1u;
+    sps.vui_aspect_ratio_idc = 1u;
+    sps.vui_num_units_in_tick = 1000u;
+    sps.vui_time_scale = 2000u * (unsigned int)(e->params.framerate > 0
+                                                ? e->params.framerate : 20);
 
     n = freecodec_h264_build_sps(&sps, e->spspps, (int)sizeof(e->spspps));
     e->spspps_len = (n > 0) ? (unsigned int)n : 0u;

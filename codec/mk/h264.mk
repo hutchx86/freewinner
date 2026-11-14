@@ -60,4 +60,9 @@ $(BUILD)/h264/test_bufsize: tests/h264/test_bufsize.c $(BUILD)/h264/regs/h264_re
 	    -DBUFSIZE_VECTORS='"$(CURDIR)/tests/h264/data/subpic_size.csv"' \
 	    $< $(BUILD)/h264/regs/h264_regs.o -o $@
 
-H264_ENC_TESTS := $(BUILD)/h264/test_mbrc $(BUILD)/h264/test_bufsize
+$(BUILD)/h264/test_vui: tests/h264/test_vui.c $(BUILD)/h264/headers/h264_headers.o \
+		$(H264_ENC_HDRS) | $(BUILD)
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $< $(BUILD)/h264/headers/h264_headers.o -o $@
+
+H264_ENC_TESTS := $(BUILD)/h264/test_mbrc $(BUILD)/h264/test_bufsize $(BUILD)/h264/test_vui
