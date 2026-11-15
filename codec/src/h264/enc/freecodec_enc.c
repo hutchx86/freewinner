@@ -74,6 +74,35 @@ static void enc_write_script_selective(fc_enc_instance *e, const uint32_t *words
     }
 }
 
+/* ------------------------------------------------------- failure evidence */
+
+/* The 1024-wide picture never raises the completion interrupt, and the status
+ * word is the only record of what the engine rejected. FREECODEC_DBG dumps the
+ * live state at the first frames and at a failed wait; a passing configuration
+ * gives the baseline to compare against. */
+static void enc_dump(const char *tag, fc_enc_instance *e,
+                     const fwm_venc_input_picture_t *in, uint32_t baseline)
+{
+    volatile uint32_t *top = e->enc_base
+        ? (volatile uint32_t *)((volatile unsigned char *)e->enc_base - 0xb00u)
+        : NULL;
+
+    fprintf(stderr,
+            "freecodec_enc: %s %ux%u in=%ux%u stride=%u fps=%u bps=%u "
+            "y=%08x c=%08x\n", tag, e->geom.dst_w, e->geom.dst_h,
+            e->geom.in_w, e->geom.in_h, e->geom.in_stride,
+            e->params.framerate, e->params.bitrate,
+            in ? (unsigned)(uintptr_t)in->luma_phys : 0u,
+            in ? (unsigned)(uintptr_t)in->chroma_phys : 0u);
+    fprintf(stderr,
+            "freecodec_enc: %s top=%08x 04=%08x 08=%08x 14=%08x 18=%08x "
+            "1c=%08x 80=%08x 84=%08x 88=%08x 8c=%08x 90=%08x base=%08x\n",
+            tag, top ? top[0] : 0u, enc_read(e, 0x04), enc_read(e, 0x08),
+            enc_read(e, 0x14), enc_read(e, 0x18), enc_read(e, 0x1c),
+            enc_read(e, 0x80), enc_read(e, 0x84), enc_read(e, 0x88),
+            enc_read(e, 0x8c), enc_read(e, 0x90), baseline);
+}
+
 /* ----------------------------------------------------------------- memory */
 
 static int alloc_one(fc_enc_instance *e, fc_enc_buf *b, unsigned int size)
@@ -556,6 +585,8 @@ static int enc_encode(void *h, fwm_venc_input_picture_t *in)
     /* No BitStreamReset(): the consumer drains the ring on its own thread;
      * the engine side is handled at step 6 (offset 0). */
     fc_ve_enc_on(e->ve_ops, e->ve_self);                           /* step 3 */
+    if (getenv("FREECODEC_DBG") != NULL && n < 3u)
+        enc_dump("begin", e, in, 0u);
 
     if (!is_idr) {
         /* step 5: per-row MB-RC table, flushed before the kick (section 3.3). */
@@ -764,6 +795,8 @@ static int enc_encode(void *h, fwm_venc_input_picture_t *in)
 
     /* step 12: wait. */
     if (e->ve_ops->wait_irq(e->ve_self) != 0) {
+        if (getenv("FREECODEC_DBG") != NULL)
+            enc_dump("FAIL", e, in, baseline);
         fc_ve_enc_off(e->ve_ops, e->ve_self);
         return FWM_VENC_RESULT_ERROR;
     }
