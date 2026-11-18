@@ -571,7 +571,10 @@ static int enc_encode(void *h, fwm_venc_input_picture_t *in)
     memset(&scfg, 0, sizeof(scfg));
     scfg.nal_unit_type = is_i ? 19u : 1u;
     scfg.is_i_picture = is_i ? 1u : 0u;
-    scfg.pic_order_cnt_lsb = e->poc_lsb & 0xffu;
+    /* POC restarts at 0 on every IDR (spec 8.3.1): the running counter from
+     * before the boundary must not be used, or IDR at n=100 carries POC 100
+     * instead of 0 and a decoder can hold or mis-order the reference. */
+    scfg.pic_order_cnt_lsb = is_i ? 0u : (e->poc_lsb & 0xffu);
     scfg.short_term_ref_pic_set_idx = 0u;
     scfg.temporal_mvp_enabled = 1u;
     scfg.sao_luma_flag = e->params.sao.enabled ? (unsigned int)e->params.sao.slice_sao_luma : 0u;
